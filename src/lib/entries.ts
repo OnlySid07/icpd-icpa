@@ -26,8 +26,27 @@ export type DraggedEntry = {
   id: string
 }
 
+export const EXPECTATION_KEYS = [
+  'icpaUSD',
+  'icpaPEN',
+  'icpdUSD',
+  'icpdPEN',
+] as const
+
+export type ExpectationKey = (typeof EXPECTATION_KEYS)[number]
+
+export type Expectations = Record<ExpectationKey, number>
+
+export function expectationKey(
+  companyId: 'icpa' | 'icpd',
+  currency: Currency,
+): ExpectationKey {
+  return `${companyId}${currency}` as ExpectationKey
+}
+
 const STORAGE_KEY = 'icpa-icpd:montos:v2'
 const LEGACY_STORAGE_KEY = 'icpa-icpd:montos:v1'
+const EXPECTATIONS_STORAGE_KEY = 'icpa-icpd:esperados:v1'
 
 const FIELD_KEY_MAP = Object.fromEntries(
   FIELD_KEYS.map((key) => [key, key]),
@@ -146,6 +165,49 @@ export function loadEntries(): Entries {
 export function saveEntries(entries: Entries) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+  } catch {
+    // El navegador puede bloquear el almacenamiento; la app sigue funcionando.
+  }
+}
+
+export function createEmptyExpectations(): Expectations {
+  return {
+    icpaUSD: 0,
+    icpaPEN: 0,
+    icpdUSD: 0,
+    icpdPEN: 0,
+  }
+}
+
+export function loadExpectations(): Expectations {
+  const expectations = createEmptyExpectations()
+
+  try {
+    const raw = window.localStorage.getItem(EXPECTATIONS_STORAGE_KEY)
+    if (!raw) return expectations
+
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return expectations
+
+    for (const key of EXPECTATION_KEYS) {
+      const value = (parsed as Record<string, unknown>)[key]
+      if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+        expectations[key] = Math.round(value * 100) / 100
+      }
+    }
+  } catch {
+    return createEmptyExpectations()
+  }
+
+  return expectations
+}
+
+export function saveExpectations(expectations: Expectations) {
+  try {
+    window.localStorage.setItem(
+      EXPECTATIONS_STORAGE_KEY,
+      JSON.stringify(expectations),
+    )
   } catch {
     // El navegador puede bloquear el almacenamiento; la app sigue funcionando.
   }

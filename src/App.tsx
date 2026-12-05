@@ -1,37 +1,38 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Database, Trash2 } from 'lucide-react'
+import { Database, Keyboard, Trash2 } from 'lucide-react'
 
-import { CompanyCard } from '@/components/company-card'
-import { CurrencyBadge } from '@/components/currency-badge'
+import { CurrencyTable } from '@/components/currency-table'
 import { Button } from '@/components/ui/button'
-import {
-  COMPANIES,
-  CURRENCIES,
-  CURRENCY_META,
-  FIELD_CURRENCIES,
-} from '@/lib/config'
+import { CURRENCIES } from '@/lib/config'
 import {
   createEmptyEntries,
   createEntry,
   FIELD_KEYS,
   loadEntries,
+  loadExpectations,
   saveEntries,
-  type Currency,
+  saveExpectations,
   type DraggedEntry,
   type Entries,
+  type ExpectationKey,
+  type Expectations,
   type FieldKey,
 } from '@/lib/entries'
-import { formatMoney, formatNumber } from '@/lib/money'
-import { cn } from '@/lib/utils'
 
 export default function App() {
   const [entries, setEntries] = useState<Entries>(loadEntries)
+  const [expectations, setExpectations] =
+    useState<Expectations>(loadExpectations)
   const [confirmingAll, setConfirmingAll] = useState(false)
   const [dragged, setDragged] = useState<DraggedEntry | null>(null)
 
   useEffect(() => {
     saveEntries(entries)
   }, [entries])
+
+  useEffect(() => {
+    saveExpectations(expectations)
+  }, [expectations])
 
   const totals = useMemo(() => {
     return FIELD_KEYS.reduce(
@@ -51,26 +52,6 @@ export default function App() {
     (sum, key) => sum + entries[key].length,
     0,
   )
-
-  const currencyTotals = useMemo(() => {
-    return FIELD_KEYS.reduce(
-      (accumulator, key) => {
-        accumulator[FIELD_CURRENCIES[key]] += totals[key]
-        return accumulator
-      },
-      { PEN: 0, USD: 0 } as Record<Currency, number>,
-    )
-  }, [totals])
-
-  const currencyCounts = useMemo(() => {
-    return FIELD_KEYS.reduce(
-      (accumulator, key) => {
-        accumulator[FIELD_CURRENCIES[key]] += entries[key].length
-        return accumulator
-      },
-      { PEN: 0, USD: 0 } as Record<Currency, number>,
-    )
-  }, [entries])
 
   function addEntry(key: FieldKey, amount: number) {
     setEntries((previous) => ({
@@ -111,6 +92,10 @@ export default function App() {
     })
   }
 
+  function updateExpectation(key: ExpectationKey, value: number) {
+    setExpectations((previous) => ({ ...previous, [key]: value }))
+  }
+
   return (
     <div className="min-h-svh bg-background">
       <header className="sticky top-0 z-20 border-b border-neutral-200 bg-background/90 backdrop-blur-sm">
@@ -124,7 +109,7 @@ export default function App() {
                 Montos ICPA · ICPD
               </p>
               <p className="truncate text-xs text-muted-foreground">
-                Soles y dólares · Sucursales y notas pendientes
+                Dólares y soles · Sucursales y notas pendientes
               </p>
             </div>
           </div>
@@ -136,121 +121,45 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-14 pt-8 sm:px-6 sm:pt-10">
-        <section className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-              Resumen general
-            </p>
+      <main className="mx-auto max-w-6xl px-4 pb-14 pt-7 sm:px-6 sm:pt-9">
+        <div className="mb-5">
+          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+            Resumen por moneda
+          </p>
+          <h1 className="mt-1 text-xl font-semibold tracking-tight text-neutral-950">
+            Control de montos
+          </h1>
+          <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+            Registra sucursales y notas pendientes por empresa. En cada tabla
+            puedes comparar el total con el monto esperado.
+          </p>
 
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {CURRENCIES.map((currency) => (
-                <div
-                  key={currency}
-                  className="rounded-xl border border-neutral-200 bg-white p-4 shadow-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <CurrencyBadge currency={currency} />
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {CURRENCY_META[currency].name}
-                      </span>
-                    </div>
-                    <span className="text-[11px] text-muted-foreground">
-                      {currencyCounts[currency]}{' '}
-                      {currencyCounts[currency] === 1
-                        ? 'registro'
-                        : 'registros'}
-                    </span>
-                  </div>
-                  <p
-                    data-currency-total={currency}
-                    className="mt-2 truncate font-mono text-2xl font-medium tabular-nums tracking-tight text-neutral-950 sm:text-3xl"
-                    title={formatMoney(currencyTotals[currency], currency)}
-                  >
-                    {formatMoney(currencyTotals[currency], currency)}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+            <Keyboard
+              className="mt-0.5 size-3.5 shrink-0 text-neutral-500"
+              aria-hidden="true"
+            />
+            <p>
               Escribe en céntimos y presiona{' '}
-              <kbd className="inline-flex items-center rounded border border-neutral-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-neutral-600 shadow-xs">
+              <kbd className="rounded border border-neutral-200 bg-neutral-50 px-1 py-0.5 font-mono text-[10px] font-medium text-neutral-600">
                 Enter
               </kbd>
-              . Ejemplo:{' '}
-              <span className="font-medium text-neutral-700">2 = 0.02</span> y{' '}
-              <span className="font-medium text-neutral-700">100 = 1.00</span>.
-              También puedes arrastrar los montos o usar su botón de mover para
-              pasarlos a otro campo.
+              : <span className="font-mono text-neutral-700">2 = 0.02</span> y{' '}
+              <span className="font-mono text-neutral-700">100 = 1.00</span>.
+              Arrastra un monto, o usa su botón de mover, para pasarlo a
+              cualquier otro campo.
             </p>
           </div>
+        </div>
 
-          <div className="grid grid-cols-2 gap-3 xl:w-[22rem]">
-            {COMPANIES.map((company) => {
-              const companyTotals = CURRENCIES.reduce(
-                (accumulator, currency) => {
-                  accumulator[currency] = company.fields
-                    .filter((field) => field.currency === currency)
-                    .reduce((sum, field) => sum + totals[field.key], 0)
-                  return accumulator
-                },
-                {} as Record<Currency, number>,
-              )
-
-              return (
-                <div
-                  key={company.id}
-                  className="rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-xs"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={cn(
-                        'size-2 rounded-full',
-                        company.accent === 'teal'
-                          ? 'bg-teal-600'
-                          : 'bg-indigo-600',
-                      )}
-                    />
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {company.name}
-                    </span>
-                  </div>
-                  <div className="mt-2 space-y-1">
-                    {CURRENCIES.map((currency) => (
-                      <div
-                        key={currency}
-                        className="flex items-baseline gap-1.5"
-                      >
-                        <span className="w-7 shrink-0 font-mono text-[9px] text-muted-foreground">
-                          {CURRENCY_META[currency].symbol}
-                        </span>
-                        <span
-                          className="truncate font-mono text-sm font-medium tabular-nums text-neutral-950"
-                          title={formatMoney(
-                            companyTotals[currency],
-                            currency,
-                          )}
-                        >
-                          {formatNumber(companyTotals[currency])}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </section>
-
-        <div className="mt-8 grid gap-5 lg:grid-cols-2">
-          {COMPANIES.map((company) => (
-            <CompanyCard
-              key={company.id}
-              company={company}
+        <div className="space-y-5">
+          {CURRENCIES.map((currency) => (
+            <CurrencyTable
+              key={currency}
+              currency={currency}
               entries={entries}
               totals={totals}
+              expectations={expectations}
               dragged={dragged}
               onAdd={addEntry}
               onRemove={removeEntry}
@@ -258,6 +167,7 @@ export default function App() {
               onDragStart={(key, id) => setDragged({ key, id })}
               onDragEnd={() => setDragged(null)}
               onMove={moveEntry}
+              onExpectationChange={updateExpectation}
             />
           ))}
         </div>
@@ -265,7 +175,8 @@ export default function App() {
         <footer className="mt-8 flex flex-col gap-3 border-t border-neutral-200 pt-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p className="inline-flex items-center gap-1.5">
             <Database className="size-3.5 shrink-0" aria-hidden="true" />
-            Los montos se guardan automáticamente en este navegador.
+            Los montos y los esperados se guardan automáticamente en este
+            navegador.
           </p>
 
           {totalCount > 0 &&

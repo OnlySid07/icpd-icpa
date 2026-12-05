@@ -18,7 +18,7 @@ export type CompanyConfig = {
   fields: FieldConfig[]
 }
 
-export const CURRENCIES: Currency[] = ['PEN', 'USD']
+export const CURRENCIES: Currency[] = ['USD', 'PEN']
 
 export const CURRENCY_META: Record<
   Currency,
@@ -114,6 +114,7 @@ export const ACCENT_STYLES = {
     chip: 'border-teal-100 bg-teal-50/70 text-teal-950',
     hint: 'text-teal-700',
     drop: 'border-teal-500 ring-2 ring-teal-600/15',
+    dropFlat: 'bg-teal-50/70 ring-2 ring-inset ring-teal-600/40',
     dropPill: 'border-teal-200 bg-teal-50 text-teal-800',
   },
   indigo: {
@@ -128,6 +129,7 @@ export const ACCENT_STYLES = {
     chip: 'border-indigo-100 bg-indigo-50/70 text-indigo-950',
     hint: 'text-indigo-700',
     drop: 'border-indigo-500 ring-2 ring-indigo-600/15',
+    dropFlat: 'bg-indigo-50/70 ring-2 ring-inset ring-indigo-600/40',
     dropPill: 'border-indigo-200 bg-indigo-50 text-indigo-800',
   },
 } as const

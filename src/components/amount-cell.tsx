@@ -41,11 +41,7 @@ import {
   type Entry,
   type FieldKey,
 } from '@/lib/entries'
-import {
-  centsToAmount,
-  formatMoney,
-  formatNumber,
-} from '@/lib/money'
+import { centsToAmount, formatMoney, formatNumber } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
 const timeFormatter = new Intl.DateTimeFormat('es-PE', {
@@ -55,7 +51,7 @@ const timeFormatter = new Intl.DateTimeFormat('es-PE', {
   minute: '2-digit',
 })
 
-type AmountFieldProps = {
+type AmountCellProps = {
   companyName: string
   field: FieldConfig
   accent: Accent
@@ -68,9 +64,11 @@ type AmountFieldProps = {
   onDragStart: (key: FieldKey, id: string) => void
   onDragEnd: () => void
   onMove: (from: FieldKey, to: FieldKey, id: string) => void
+  flat?: boolean
+  showFieldLabel?: boolean
 }
 
-export function AmountField({
+export function AmountCell({
   companyName,
   field,
   accent,
@@ -83,7 +81,9 @@ export function AmountField({
   onDragStart,
   onDragEnd,
   onMove,
-}: AmountFieldProps) {
+  flat = false,
+  showFieldLabel = false,
+}: AmountCellProps) {
   const [digits, setDigits] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -91,7 +91,6 @@ export function AmountField({
   const [isOver, setIsOver] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const styles = ACCENT_STYLES[accent]
-  const Icon = field.icon
   const currency = field.currency
   const currencyMeta = CURRENCY_META[currency]
   const newestFirst = [...entries].reverse()
@@ -180,58 +179,48 @@ export function AmountField({
   }
 
   return (
-    <section
+    <div
       data-field={field.key}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        'relative rounded-xl border border-neutral-200 bg-white p-4 transition-colors',
-        showDrop && styles.drop,
+        'relative flex h-full flex-col transition-colors',
+        flat
+          ? 'px-4 py-3.5'
+          : 'rounded-xl border border-neutral-200 bg-white p-3.5',
+        showDrop && (flat ? styles.dropFlat : styles.drop),
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div
-            className={cn(
-              'grid size-8 shrink-0 place-items-center rounded-lg border',
-              styles.iconWrap,
-            )}
-          >
-            <Icon className={cn('size-4', styles.icon)} aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <h4 className="text-sm font-semibold leading-snug text-neutral-900">
-              {field.label}
-            </h4>
-            <p className="text-[11px] text-muted-foreground">
-              {entries.length === 0
-                ? 'Sin movimientos'
-                : `${entries.length} ${
-                    entries.length === 1 ? 'movimiento' : 'movimientos'
-                  }`}
-            </p>
-          </div>
-        </div>
+      {showFieldLabel && (
+        <p className="mb-2 text-[11px] font-semibold text-neutral-700 md:hidden">
+          {field.label}
+        </p>
+      )}
 
-        <div className="shrink-0 text-right">
-          <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            Total
-          </p>
-          <p
-            key={entries.length}
-            data-total={total}
-            aria-live="polite"
-            className="animate-amount-in font-mono text-base font-medium leading-tight tabular-nums text-neutral-950 sm:text-lg"
-          >
-            {formatMoney(total, currency)}
-          </p>
-        </div>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          Total
+          {entries.length > 0 && (
+            <span className="ml-1.5 font-normal normal-case tracking-normal text-neutral-400">
+              · {entries.length}{' '}
+              {entries.length === 1 ? 'movimiento' : 'movimientos'}
+            </span>
+          )}
+        </p>
+        <p
+          key={entries.length}
+          data-total={total}
+          aria-live="polite"
+          className="animate-amount-in shrink-0 font-mono text-lg font-medium leading-tight tabular-nums text-neutral-950"
+        >
+          {formatMoney(total, currency)}
+        </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-3 flex items-stretch gap-2">
+      <form onSubmit={handleSubmit} className="mt-2.5 flex items-stretch gap-1.5">
         <div className="relative min-w-0 flex-1">
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-sm text-muted-foreground">
+          <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center font-mono text-xs text-muted-foreground">
             {currencyMeta.symbol}
           </span>
           <Input
@@ -252,23 +241,24 @@ export function AmountField({
             aria-label={`Monto en ${currencyMeta.name} para ${field.label} de ${companyName}`}
             aria-invalid={error ? true : undefined}
             className={cn(
-              'h-10 bg-white font-mono text-base tabular-nums md:text-sm',
-              currency === 'USD' ? 'pl-12' : 'pl-9',
+              'h-9 bg-white font-mono text-sm tabular-nums',
+              currency === 'USD' ? 'pl-11' : 'pl-9',
               styles.focus,
             )}
           />
         </div>
         <Button
           type="submit"
-          className={cn('h-10 shrink-0 px-3.5', styles.button)}
+          size="sm"
+          className={cn('h-9 shrink-0 px-2.5', styles.button)}
         >
-          <Plus className="size-4" aria-hidden="true" />
+          <Plus className="size-3.5" aria-hidden="true" />
           Agregar
         </Button>
       </form>
 
       {entries.length > 0 && (
-        <div className="mt-2.5 flex max-h-24 flex-wrap gap-1.5 overflow-y-auto overscroll-contain pr-1">
+        <div className="mt-2.5 flex max-h-20 flex-wrap gap-1.5 overflow-y-auto overscroll-contain pr-1">
           {newestFirst.map((entry) => {
             const isDragging =
               dragged?.key === field.key && dragged.id === entry.id
@@ -375,7 +365,7 @@ export function AmountField({
         </div>
       )}
 
-      <div className="mt-2.5 flex min-h-8 items-center justify-between gap-2 border-t border-dashed border-neutral-200 pt-2">
+      <div className="mt-auto flex min-h-7 items-end justify-between gap-2 pt-2.5">
         {error ? (
           <p className="text-[11px] font-medium text-destructive">{error}</p>
         ) : lastAddedAt !== null ? (
@@ -436,7 +426,12 @@ export function AmountField({
       </div>
 
       {showDrop && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-white/85 p-4">
+        <div
+          className={cn(
+            'pointer-events-none absolute z-10 flex items-center justify-center bg-white/85 p-3',
+            flat ? 'inset-1 rounded-lg' : 'inset-0 rounded-xl',
+          )}
+        >
           <div
             className={cn(
               'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-xs',
@@ -448,6 +443,6 @@ export function AmountField({
           </div>
         </div>
       )}
-    </section>
+    </div>
   )
 }
