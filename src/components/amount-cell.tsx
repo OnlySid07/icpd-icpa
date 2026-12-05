@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 
 import { CurrencyBadge } from '@/components/currency-badge'
+import { ExpectedInput } from '@/components/expected-input'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -41,8 +42,32 @@ import {
   type Entry,
   type FieldKey,
 } from '@/lib/entries'
-import { centsToAmount, formatMoney, formatNumber } from '@/lib/money'
+import {
+  centsToAmount,
+  formatMoney,
+  formatNumber,
+  roundMoney,
+} from '@/lib/money'
 import { cn } from '@/lib/utils'
+
+const EXPECTED_STATUS_STYLES = {
+  none: {
+    badge: 'border-neutral-200 bg-neutral-100 text-neutral-500',
+    bar: 'bg-neutral-300',
+  },
+  complete: {
+    badge: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    bar: 'bg-emerald-500',
+  },
+  short: {
+    badge: 'border-amber-200 bg-amber-50 text-amber-800',
+    bar: 'bg-amber-500',
+  },
+  over: {
+    badge: 'border-rose-200 bg-rose-50 text-rose-800',
+    bar: 'bg-rose-500',
+  },
+} as const
 
 const timeFormatter = new Intl.DateTimeFormat('es-PE', {
   day: '2-digit',
@@ -57,6 +82,8 @@ type AmountCellProps = {
   accent: Accent
   entries: Entry[]
   total: number
+  expected: number
+  onExpectedChange: (value: number) => void
   dragged: DraggedEntry | null
   onAdd: (amount: number) => void
   onRemove: (id: string) => void
@@ -74,6 +101,8 @@ export function AmountCell({
   accent,
   entries,
   total,
+  expected,
+  onExpectedChange,
   dragged,
   onAdd,
   onRemove,
@@ -97,6 +126,27 @@ export function AmountCell({
   const amount = centsToAmount(digits)
   const isKnownSource = dragged?.key === field.key
   const showDrop = isOver && !isKnownSource
+  const diff = roundMoney(expected - total)
+  const hasExpected = expected > 0
+  const expectedStatus = !hasExpected
+    ? 'none'
+    : diff === 0
+      ? 'complete'
+      : diff > 0
+        ? 'short'
+        : 'over'
+  const expectedStyles = EXPECTED_STATUS_STYLES[expectedStatus]
+  const expectedPercent = hasExpected
+    ? Math.min(100, Math.max(0, (total / expected) * 100))
+    : 0
+  const expectedBadge =
+    expectedStatus === 'complete'
+      ? 'Completo'
+      : expectedStatus === 'short'
+        ? `Falta ${formatMoney(diff, currency)}`
+        : expectedStatus === 'over'
+          ? `Exceso ${formatMoney(-diff, currency)}`
+          : 'Sin esperado'
 
   useEffect(() => {
     if (lastAddedAt === null) return
@@ -423,6 +473,57 @@ export function AmountCell({
               Reiniciar
             </Button>
           ))}
+      </div>
+
+      <div
+        data-expected-field={field.key}
+        data-status={expectedStatus}
+        className="mt-2.5 border-t border-dashed border-neutral-200 pt-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <label
+            htmlFor={`esperado-${field.key}`}
+            className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
+          >
+            Esperado
+          </label>
+          <span
+            data-difference-status={field.key}
+            className={cn(
+              'inline-flex h-5 items-center rounded border px-1.5 font-mono text-[10px] font-medium tabular-nums',
+              expectedStyles.badge,
+            )}
+          >
+            {expectedBadge}
+          </span>
+        </div>
+
+        <div className="mt-1.5">
+          <ExpectedInput
+            id={`esperado-${field.key}`}
+            value={expected}
+            currency={currency}
+            label={`Monto esperado en ${currencyMeta.name} para ${field.label} de ${companyName}`}
+            onChange={onExpectedChange}
+          />
+        </div>
+
+        <div
+          role="progressbar"
+          aria-label={`Avance del monto esperado para ${field.label} de ${companyName}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={hasExpected ? Math.round(expectedPercent) : 0}
+          className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-100"
+        >
+          <div
+            className={cn(
+              'h-full rounded-full transition-[width] duration-300',
+              expectedStyles.bar,
+            )}
+            style={{ width: `${expectedPercent}%` }}
+          />
+        </div>
       </div>
 
       {showDrop && (

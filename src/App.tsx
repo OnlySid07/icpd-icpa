@@ -14,7 +14,6 @@ import {
   saveExpectations,
   type DraggedEntry,
   type Entries,
-  type ExpectationKey,
   type Expectations,
   type FieldKey,
 } from '@/lib/entries'
@@ -92,7 +91,7 @@ export default function App() {
     })
   }
 
-  function updateExpectation(key: ExpectationKey, value: number) {
+  function updateExpectation(key: FieldKey, value: number) {
     setExpectations((previous) => ({ ...previous, [key]: value }))
   }
 
@@ -130,8 +129,8 @@ export default function App() {
             Control de montos
           </h1>
           <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-            Registra sucursales y notas pendientes por empresa. En cada tabla
-            puedes comparar el total con el monto esperado.
+            Registra sucursales y notas pendientes por empresa. Cada uno de los
+            8 campos tiene su propio monto esperado para cuadrar.
           </p>
 
           <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
@@ -147,7 +146,9 @@ export default function App() {
               : <span className="font-mono text-neutral-700">2 = 0.02</span> y{' '}
               <span className="font-mono text-neutral-700">100 = 1.00</span>.
               Arrastra un monto, o usa su botón de mover, para pasarlo a
-              cualquier otro campo.
+              cualquier otro campo. El monto esperado se escribe en decimal
+              normal: <span className="font-mono text-neutral-700">5000</span>{' '}
+              = 5,000.00.
             </p>
           </div>
         </div>

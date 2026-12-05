@@ -1,17 +1,17 @@
 # Montos ICPA · ICPD
 
-Aplicación para registrar montos de **sucursales** y **notas pendientes** de ICPA e ICPD, en **dólares** y **soles**. Los montos se organizan en dos tablas de tres columnas: **Empresa**, **Sucursales** y **Notas pendientes**, con una fila para ICPA y otra para ICPD.
+Aplicación para registrar montos de **sucursales** y **notas pendientes** de ICPA e ICPD, en **dólares** y **soles**. Los montos se organizan en dos tablas de tres columnas: **Empresa**, **Sucursales** y **Notas pendientes**, con una fila para ICPD y otra para ICPA.
 
 ## Funciones
 
-- Dos tablas, primero **Dólares** (`US$`) y luego **Soles** (`S/`), cada una con 4 campos: sucursales y notas pendientes de ICPA e ICPD.
+- Dos tablas, primero **Dólares** (`US$`) y luego **Soles** (`S/`), cada una con 4 campos: sucursales y notas pendientes de ICPD e ICPA (en ese orden).
 - Ingreso tipo caja registradora: los dígitos se interpretan como céntimos (`2` → `0.02`, `100` → `1.00`, `123456` → `1,234.56`).
 - Suma con `Enter` o con el botón **Agregar**.
 - Arrastra los montos entre cualquiera de los 8 campos o usa el botón de mover de cada monto; en móvil el menú permite elegir el campo destino.
 - Historial de montos por campo, con opción de quitar cada registro.
 - Reinicio por campo o de todos los registros, con confirmación.
 - Totales por campo, total por empresa y total por moneda.
-- Panel de totales por empresa con un **monto esperado** editable, la diferencia (`Falta`, `Exceso` o `Completo`) y una barra de avance.
+- **Monto esperado independiente en cada uno de los 8 campos**, con su diferencia (`Falta`, `Exceso` o `Completo`) y una barra de avance.
 - El monto esperado se escribe en decimal normal (`5000` = `5,000.00`), a diferencia de los campos de montos, que usan céntimos.
 - Los montos y los esperados se guardan automáticamente en `localStorage` y se conservan al recargar.
 - Migración automática de los datos de la versión anterior (4 campos en soles).
@@ -21,7 +21,7 @@ Aplicación para registrar montos de **sucursales** y **notas pendientes** de IC
 
 - Montos: `icpa-icpd:montos:v2`
 - Montos de la versión anterior: `icpa-icpd:montos:v1` (se migran y se eliminan)
-- Montos esperados: `icpa-icpd:esperados:v1`
+- Montos esperados: `icpa-icpd:esperados:v2` (uno por campo)
 
 ## Desarrollo
 

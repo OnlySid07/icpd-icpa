@@ -30,38 +30,6 @@ export const CURRENCY_META: Record<
 
 export const COMPANIES: CompanyConfig[] = [
   {
-    id: 'icpa',
-    name: 'ICPA',
-    description: 'Sucursales y notas pendientes',
-    accent: 'teal',
-    fields: [
-      {
-        key: 'icpaSucursalesPEN',
-        label: 'Sucursales',
-        currency: 'PEN',
-        icon: Building2,
-      },
-      {
-        key: 'icpaNotasPEN',
-        label: 'Notas pendientes',
-        currency: 'PEN',
-        icon: ReceiptText,
-      },
-      {
-        key: 'icpaSucursalesUSD',
-        label: 'Sucursales',
-        currency: 'USD',
-        icon: Building2,
-      },
-      {
-        key: 'icpaNotasUSD',
-        label: 'Notas pendientes',
-        currency: 'USD',
-        icon: ReceiptText,
-      },
-    ],
-  },
-  {
     id: 'icpd',
     name: 'ICPD',
     description: 'Sucursales y notas pendientes',
@@ -87,6 +55,38 @@ export const COMPANIES: CompanyConfig[] = [
       },
       {
         key: 'icpdNotasUSD',
+        label: 'Notas pendientes',
+        currency: 'USD',
+        icon: ReceiptText,
+      },
+    ],
+  },
+  {
+    id: 'icpa',
+    name: 'ICPA',
+    description: 'Sucursales y notas pendientes',
+    accent: 'teal',
+    fields: [
+      {
+        key: 'icpaSucursalesPEN',
+        label: 'Sucursales',
+        currency: 'PEN',
+        icon: Building2,
+      },
+      {
+        key: 'icpaNotasPEN',
+        label: 'Notas pendientes',
+        currency: 'PEN',
+        icon: ReceiptText,
+      },
+      {
+        key: 'icpaSucursalesUSD',
+        label: 'Sucursales',
+        currency: 'USD',
+        icon: Building2,
+      },
+      {
+        key: 'icpaNotasUSD',
         label: 'Notas pendientes',
         currency: 'USD',
         icon: ReceiptText,

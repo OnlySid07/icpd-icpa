@@ -1,21 +1,14 @@
 import { Building2, ReceiptText } from 'lucide-react'
 
 import { AmountCell } from '@/components/amount-cell'
-import { ExpectedInput } from '@/components/expected-input'
 import { Card } from '@/components/ui/card'
-import {
-  ACCENT_STYLES,
-  COMPANIES,
-  CURRENCY_META,
-  type CompanyConfig,
-} from '@/lib/config'
-import {
-  expectationKey,
-  type Currency,
-  type DraggedEntry,
-  type Entries,
-  type Expectations,
-  type FieldKey,
+import { ACCENT_STYLES, COMPANIES, CURRENCY_META } from '@/lib/config'
+import type {
+  Currency,
+  DraggedEntry,
+  Entries,
+  Expectations,
+  FieldKey,
 } from '@/lib/entries'
 import { formatMoney, roundMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
@@ -35,7 +28,7 @@ type CurrencyTableProps = {
   onDragStart: (key: FieldKey, id: string) => void
   onDragEnd: () => void
   onMove: (from: FieldKey, to: FieldKey, id: string) => void
-  onExpectationChange: (key: keyof Expectations, value: number) => void
+  onExpectationChange: (key: FieldKey, value: number) => void
 }
 
 export function CurrencyTable({
@@ -137,7 +130,6 @@ export function CurrencyTable({
       <div className="divide-y divide-neutral-200">
         {rows.map(({ company, fields, total }) => {
           const styles = ACCENT_STYLES[company.accent]
-          const summaryKey = expectationKey(company.id, currency)
 
           return (
             <div
@@ -170,7 +162,7 @@ export function CurrencyTable({
                     Total
                   </p>
                   <p
-                    data-company-total={summaryKey}
+                    data-company-total={company.id}
                     className="font-mono text-sm font-medium tabular-nums text-neutral-950"
                   >
                     {formatMoney(total, currency)}
@@ -193,6 +185,10 @@ export function CurrencyTable({
                     accent={company.accent}
                     entries={entries[field.key]}
                     total={totals[field.key]}
+                    expected={expectations[field.key]}
+                    onExpectedChange={(value) =>
+                      onExpectationChange(field.key, value)
+                    }
                     dragged={dragged}
                     onAdd={(amount) => onAdd(field.key, amount)}
                     onRemove={(id) => onRemove(field.key, id)}
@@ -209,189 +205,6 @@ export function CurrencyTable({
           )
         })}
       </div>
-
-      <div className="border-t border-neutral-200 bg-neutral-50/50 px-4 py-4 sm:px-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            Totales por empresa
-          </p>
-          <p className="hidden text-[11px] text-muted-foreground sm:block">
-            Esperado en decimal · 5000 = 5,000.00
-          </p>
-        </div>
-
-        <div className="mt-3 grid gap-3 lg:grid-cols-2">
-          {rows.map(({ company, total }) => (
-            <CompanyTotal
-              key={company.id}
-              company={company}
-              currency={currency}
-              total={total}
-              expected={expectations[expectationKey(company.id, currency)]}
-              onChange={(value) =>
-                onExpectationChange(
-                  expectationKey(company.id, currency),
-                  value,
-                )
-              }
-            />
-          ))}
-        </div>
-      </div>
     </Card>
-  )
-}
-
-type CompanyTotalProps = {
-  company: CompanyConfig
-  currency: Currency
-  total: number
-  expected: number
-  onChange: (value: number) => void
-}
-
-const STATUS_STYLES = {
-  none: {
-    badge: 'border-neutral-200 bg-neutral-100 text-neutral-500',
-    bar: 'bg-neutral-300',
-    hint: 'text-muted-foreground',
-  },
-  complete: {
-    badge: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    bar: 'bg-emerald-500',
-    hint: 'text-emerald-700',
-  },
-  short: {
-    badge: 'border-amber-200 bg-amber-50 text-amber-800',
-    bar: 'bg-amber-500',
-    hint: 'text-amber-700',
-  },
-  over: {
-    badge: 'border-rose-200 bg-rose-50 text-rose-800',
-    bar: 'bg-rose-500',
-    hint: 'text-rose-700',
-  },
-} as const
-
-function CompanyTotal({
-  company,
-  currency,
-  total,
-  expected,
-  onChange,
-}: CompanyTotalProps) {
-  const styles = ACCENT_STYLES[company.accent]
-  const meta = CURRENCY_META[currency]
-  const key = expectationKey(company.id, currency)
-  const diff = roundMoney(expected - total)
-  const hasExpected = expected > 0
-  const status = !hasExpected
-    ? 'none'
-    : diff === 0
-      ? 'complete'
-      : diff > 0
-        ? 'short'
-        : 'over'
-  const statusStyles = STATUS_STYLES[status]
-  const percent = hasExpected
-    ? Math.min(100, Math.max(0, (total / expected) * 100))
-    : 0
-
-  const badge =
-    status === 'complete'
-      ? 'Completo'
-      : status === 'short'
-        ? `Falta ${formatMoney(diff, currency)}`
-        : status === 'over'
-          ? `Exceso ${formatMoney(-diff, currency)}`
-          : 'Sin esperado'
-
-  const hint =
-    status === 'complete'
-      ? 'El total coincide con lo esperado.'
-      : status === 'short'
-        ? `Falta registrar ${formatMoney(diff, currency)}.`
-        : status === 'over'
-          ? `Hay ${formatMoney(-diff, currency)} por encima de lo esperado.`
-          : 'Ingresa el monto esperado para comparar.'
-
-  return (
-    <div className="rounded-xl border border-neutral-200 bg-white p-3.5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn('size-2 shrink-0 rounded-full', styles.dot)}
-            aria-hidden="true"
-          />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-neutral-900">
-              {company.name}
-            </p>
-            <p className="text-[10px] text-muted-foreground">
-              Sucursales + notas
-            </p>
-          </div>
-        </div>
-
-        <div className="shrink-0 text-right">
-          <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            Total real
-          </p>
-          <p
-            data-summary-total={key}
-            className="font-mono text-base font-medium tabular-nums text-neutral-950"
-          >
-            {formatMoney(total, currency)}
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-end gap-2">
-        <div className="min-w-32 flex-1">
-          <label
-            htmlFor={`esperado-${key}`}
-            className="mb-1 block text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
-          >
-            Esperado
-          </label>
-          <ExpectedInput
-            id={`esperado-${key}`}
-            value={expected}
-            currency={currency}
-            label={`Monto esperado en ${meta.name} para ${company.name}`}
-            onChange={onChange}
-          />
-        </div>
-
-        <span
-          data-difference-status={key}
-          className={cn(
-            'inline-flex h-9 shrink-0 items-center rounded-md border px-2 font-mono text-[11px] font-medium tabular-nums',
-            statusStyles.badge,
-          )}
-        >
-          {badge}
-        </span>
-      </div>
-
-      <div
-        role="progressbar"
-        aria-label={`Avance del total en ${meta.name} para ${company.name}`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={hasExpected ? Math.round(percent) : 0}
-        className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-neutral-100"
-      >
-        <div
-          className={cn(
-            'h-full rounded-full transition-[width] duration-300',
-            statusStyles.bar,
-          )}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-
-      <p className={cn('mt-1.5 text-[11px]', statusStyles.hint)}>{hint}</p>
-    </div>
   )
 }
