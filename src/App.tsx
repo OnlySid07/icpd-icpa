@@ -2,23 +2,32 @@ import { useEffect, useMemo, useState } from 'react'
 import { Database, Trash2 } from 'lucide-react'
 
 import { CompanyCard } from '@/components/company-card'
+import { CurrencyBadge } from '@/components/currency-badge'
 import { Button } from '@/components/ui/button'
-import { COMPANIES } from '@/lib/config'
+import {
+  COMPANIES,
+  CURRENCIES,
+  CURRENCY_META,
+  FIELD_CURRENCIES,
+} from '@/lib/config'
 import {
   createEmptyEntries,
   createEntry,
   FIELD_KEYS,
   loadEntries,
   saveEntries,
+  type Currency,
+  type DraggedEntry,
   type Entries,
   type FieldKey,
 } from '@/lib/entries'
-import { formatMoney } from '@/lib/money'
+import { formatMoney, formatNumber } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
 export default function App() {
   const [entries, setEntries] = useState<Entries>(loadEntries)
   const [confirmingAll, setConfirmingAll] = useState(false)
+  const [dragged, setDragged] = useState<DraggedEntry | null>(null)
 
   useEffect(() => {
     saveEntries(entries)
@@ -42,10 +51,26 @@ export default function App() {
     (sum, key) => sum + entries[key].length,
     0,
   )
-  const totalGeneral = FIELD_KEYS.reduce(
-    (sum, key) => sum + totals[key],
-    0,
-  )
+
+  const currencyTotals = useMemo(() => {
+    return FIELD_KEYS.reduce(
+      (accumulator, key) => {
+        accumulator[FIELD_CURRENCIES[key]] += totals[key]
+        return accumulator
+      },
+      { PEN: 0, USD: 0 } as Record<Currency, number>,
+    )
+  }, [totals])
+
+  const currencyCounts = useMemo(() => {
+    return FIELD_KEYS.reduce(
+      (accumulator, key) => {
+        accumulator[FIELD_CURRENCIES[key]] += entries[key].length
+        return accumulator
+      },
+      { PEN: 0, USD: 0 } as Record<Currency, number>,
+    )
+  }, [entries])
 
   function addEntry(key: FieldKey, amount: number) {
     setEntries((previous) => ({
@@ -68,6 +93,22 @@ export default function App() {
   function resetAll() {
     setEntries(createEmptyEntries())
     setConfirmingAll(false)
+    setDragged(null)
+  }
+
+  function moveEntry(from: FieldKey, to: FieldKey, id: string) {
+    if (from === to) return
+
+    setEntries((previous) => {
+      const entry = previous[from].find((item) => item.id === id)
+      if (!entry) return previous
+
+      return {
+        ...previous,
+        [from]: previous[from].filter((item) => item.id !== id),
+        [to]: [...previous[to], entry],
+      }
+    })
   }
 
   return (
@@ -83,7 +124,7 @@ export default function App() {
                 Montos ICPA · ICPD
               </p>
               <p className="truncate text-xs text-muted-foreground">
-                Sucursales y notas pendientes
+                Soles y dólares · Sucursales y notas pendientes
               </p>
             </div>
           </div>
@@ -96,33 +137,66 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pb-14 pt-8 sm:px-6 sm:pt-10">
-        <section className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <div className="min-w-0">
+        <section className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+          <div className="min-w-0 flex-1">
             <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-              Total general
+              Resumen general
             </p>
-            <p className="mt-2 font-mono text-3xl font-medium tracking-tight tabular-nums text-neutral-950 sm:text-5xl">
-              {formatMoney(totalGeneral)}
-            </p>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
-              {totalCount === 0
-                ? 'Aún no hay montos registrados.'
-                : `${totalCount} ${
-                    totalCount === 1 ? 'registro' : 'registros'
-                  } en 4 campos.`}{' '}
-              Escribe un monto y presiona{' '}
+
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {CURRENCIES.map((currency) => (
+                <div
+                  key={currency}
+                  className="rounded-xl border border-neutral-200 bg-white p-4 shadow-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <CurrencyBadge currency={currency} />
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {CURRENCY_META[currency].name}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-muted-foreground">
+                      {currencyCounts[currency]}{' '}
+                      {currencyCounts[currency] === 1
+                        ? 'registro'
+                        : 'registros'}
+                    </span>
+                  </div>
+                  <p
+                    data-currency-total={currency}
+                    className="mt-2 truncate font-mono text-2xl font-medium tabular-nums tracking-tight text-neutral-950 sm:text-3xl"
+                    title={formatMoney(currencyTotals[currency], currency)}
+                  >
+                    {formatMoney(currencyTotals[currency], currency)}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              Escribe en céntimos y presiona{' '}
               <kbd className="inline-flex items-center rounded border border-neutral-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-neutral-600 shadow-xs">
                 Enter
-              </kbd>{' '}
-              para sumarlo al campo.
+              </kbd>
+              . Ejemplo:{' '}
+              <span className="font-medium text-neutral-700">2 = 0.02</span> y{' '}
+              <span className="font-medium text-neutral-700">100 = 1.00</span>.
+              También puedes arrastrar los montos o usar su botón de mover para
+              pasarlos a otro campo.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 xl:w-[22rem]">
             {COMPANIES.map((company) => {
-              const companyTotal = company.fields.reduce(
-                (sum, field) => sum + totals[field.key],
-                0,
+              const companyTotals = CURRENCIES.reduce(
+                (accumulator, currency) => {
+                  accumulator[currency] = company.fields
+                    .filter((field) => field.currency === currency)
+                    .reduce((sum, field) => sum + totals[field.key], 0)
+                  return accumulator
+                },
+                {} as Record<Currency, number>,
               )
 
               return (
@@ -143,12 +217,27 @@ export default function App() {
                       {company.name}
                     </span>
                   </div>
-                  <p
-                    className="mt-1 truncate font-mono text-base font-medium tabular-nums text-neutral-950 sm:text-lg"
-                    title={formatMoney(companyTotal)}
-                  >
-                    {formatMoney(companyTotal)}
-                  </p>
+                  <div className="mt-2 space-y-1">
+                    {CURRENCIES.map((currency) => (
+                      <div
+                        key={currency}
+                        className="flex items-baseline gap-1.5"
+                      >
+                        <span className="w-7 shrink-0 font-mono text-[9px] text-muted-foreground">
+                          {CURRENCY_META[currency].symbol}
+                        </span>
+                        <span
+                          className="truncate font-mono text-sm font-medium tabular-nums text-neutral-950"
+                          title={formatMoney(
+                            companyTotals[currency],
+                            currency,
+                          )}
+                        >
+                          {formatNumber(companyTotals[currency])}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )
             })}
@@ -162,9 +251,13 @@ export default function App() {
               company={company}
               entries={entries}
               totals={totals}
+              dragged={dragged}
               onAdd={addEntry}
               onRemove={removeEntry}
               onReset={resetField}
+              onDragStart={(key, id) => setDragged({ key, id })}
+              onDragEnd={() => setDragged(null)}
+              onMove={moveEntry}
             />
           ))}
         </div>
@@ -178,14 +271,8 @@ export default function App() {
           {totalCount > 0 &&
             (confirmingAll ? (
               <div className="flex flex-wrap items-center gap-2">
-                <span>
-                  ¿Borrar los {totalCount} registros?
-                </span>
-                <Button
-                  size="xs"
-                  variant="destructive"
-                  onClick={resetAll}
-                >
+                <span>¿Borrar los {totalCount} registros?</span>
+                <Button size="xs" variant="destructive" onClick={resetAll}>
                   Sí, borrar
                 </Button>
                 <Button

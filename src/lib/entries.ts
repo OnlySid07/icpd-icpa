@@ -1,11 +1,17 @@
 export const FIELD_KEYS = [
-  'icpaSucursales',
-  'icpaNotas',
-  'icpdSucursales',
-  'icpdNotas',
+  'icpaSucursalesPEN',
+  'icpaNotasPEN',
+  'icpaSucursalesUSD',
+  'icpaNotasUSD',
+  'icpdSucursalesPEN',
+  'icpdNotasPEN',
+  'icpdSucursalesUSD',
+  'icpdNotasUSD',
 ] as const
 
 export type FieldKey = (typeof FIELD_KEYS)[number]
+
+export type Currency = 'PEN' | 'USD'
 
 export type Entry = {
   id: string
@@ -15,14 +21,35 @@ export type Entry = {
 
 export type Entries = Record<FieldKey, Entry[]>
 
-const STORAGE_KEY = 'icpa-icpd:montos:v1'
+export type DraggedEntry = {
+  key: FieldKey
+  id: string
+}
+
+const STORAGE_KEY = 'icpa-icpd:montos:v2'
+const LEGACY_STORAGE_KEY = 'icpa-icpd:montos:v1'
+
+const FIELD_KEY_MAP = Object.fromEntries(
+  FIELD_KEYS.map((key) => [key, key]),
+) as Record<FieldKey, FieldKey>
+
+const LEGACY_FIELD_MAP: Record<string, FieldKey> = {
+  icpaSucursales: 'icpaSucursalesPEN',
+  icpaNotas: 'icpaNotasPEN',
+  icpdSucursales: 'icpdSucursalesPEN',
+  icpdNotas: 'icpdNotasPEN',
+}
 
 export function createEmptyEntries(): Entries {
   return {
-    icpaSucursales: [],
-    icpaNotas: [],
-    icpdSucursales: [],
-    icpdNotas: [],
+    icpaSucursalesPEN: [],
+    icpaNotasPEN: [],
+    icpaSucursalesUSD: [],
+    icpaNotasUSD: [],
+    icpdSucursalesPEN: [],
+    icpdNotasPEN: [],
+    icpdSucursalesUSD: [],
+    icpdNotasUSD: [],
   }
 }
 
@@ -37,45 +64,77 @@ export function createEntry(amount: number): Entry {
   }
 }
 
+function parseEntry(item: unknown): Entry | null {
+  if (!item || typeof item !== 'object') return null
+
+  const candidate = item as Record<string, unknown>
+  if (
+    typeof candidate.amount !== 'number' ||
+    !Number.isFinite(candidate.amount)
+  ) {
+    return null
+  }
+
+  return {
+    id:
+      typeof candidate.id === 'string'
+        ? candidate.id
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    amount: Math.round(candidate.amount * 100) / 100,
+    createdAt:
+      typeof candidate.createdAt === 'number'
+        ? candidate.createdAt
+        : Date.now(),
+  }
+}
+
+function applyStoredEntries(
+  entries: Entries,
+  raw: string | null,
+  keyMap: Record<string, FieldKey>,
+) {
+  if (!raw) return false
+
+  const parsed: unknown = JSON.parse(raw)
+  if (!parsed || typeof parsed !== 'object') return false
+
+  let found = false
+
+  for (const [storedKey, fieldKey] of Object.entries(keyMap)) {
+    const list = (parsed as Record<string, unknown>)[storedKey]
+    if (!Array.isArray(list)) continue
+
+    found = true
+    entries[fieldKey] = list.flatMap((item) => {
+      const entry = parseEntry(item)
+      return entry ? [entry] : []
+    })
+  }
+
+  return found
+}
+
 export function loadEntries(): Entries {
   const entries = createEmptyEntries()
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return entries
+    if (applyStoredEntries(entries, window.localStorage.getItem(STORAGE_KEY), FIELD_KEY_MAP)) {
+      return entries
+    }
+  } catch {
+    // Continúa con la migración de datos anteriores.
+  }
 
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') return entries
-
-    for (const key of FIELD_KEYS) {
-      const list = (parsed as Record<string, unknown>)[key]
-      if (!Array.isArray(list)) continue
-
-      entries[key] = list.flatMap((item) => {
-        if (!item || typeof item !== 'object') return []
-
-        const candidate = item as Record<string, unknown>
-        if (
-          typeof candidate.amount !== 'number' ||
-          !Number.isFinite(candidate.amount)
-        ) {
-          return []
-        }
-
-        return [
-          {
-            id:
-              typeof candidate.id === 'string'
-                ? candidate.id
-                : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-            amount: Math.round(candidate.amount * 100) / 100,
-            createdAt:
-              typeof candidate.createdAt === 'number'
-                ? candidate.createdAt
-                : Date.now(),
-          },
-        ]
-      })
+  try {
+    if (
+      applyStoredEntries(
+        entries,
+        window.localStorage.getItem(LEGACY_STORAGE_KEY),
+        LEGACY_FIELD_MAP,
+      )
+    ) {
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY)
+      saveEntries(entries)
     }
   } catch {
     return createEmptyEntries()

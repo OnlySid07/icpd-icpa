@@ -1,11 +1,12 @@
 import { Building2, ReceiptText, type LucideIcon } from 'lucide-react'
-import type { FieldKey } from '@/lib/entries'
+import type { Currency, FieldKey } from '@/lib/entries'
 
 export type Accent = 'teal' | 'indigo'
 
 export type FieldConfig = {
   key: FieldKey
   label: string
+  currency: Currency
   icon: LucideIcon
 }
 
@@ -17,6 +18,16 @@ export type CompanyConfig = {
   fields: FieldConfig[]
 }
 
+export const CURRENCIES: Currency[] = ['PEN', 'USD']
+
+export const CURRENCY_META: Record<
+  Currency,
+  { name: string; plural: string; symbol: string }
+> = {
+  PEN: { name: 'Soles', plural: 'soles', symbol: 'S/' },
+  USD: { name: 'Dólares', plural: 'dólares', symbol: 'US$' },
+}
+
 export const COMPANIES: CompanyConfig[] = [
   {
     id: 'icpa',
@@ -24,8 +35,30 @@ export const COMPANIES: CompanyConfig[] = [
     description: 'Sucursales y notas pendientes',
     accent: 'teal',
     fields: [
-      { key: 'icpaSucursales', label: 'Sucursales', icon: Building2 },
-      { key: 'icpaNotas', label: 'Notas pendientes', icon: ReceiptText },
+      {
+        key: 'icpaSucursalesPEN',
+        label: 'Sucursales',
+        currency: 'PEN',
+        icon: Building2,
+      },
+      {
+        key: 'icpaNotasPEN',
+        label: 'Notas pendientes',
+        currency: 'PEN',
+        icon: ReceiptText,
+      },
+      {
+        key: 'icpaSucursalesUSD',
+        label: 'Sucursales',
+        currency: 'USD',
+        icon: Building2,
+      },
+      {
+        key: 'icpaNotasUSD',
+        label: 'Notas pendientes',
+        currency: 'USD',
+        icon: ReceiptText,
+      },
     ],
   },
   {
@@ -34,11 +67,39 @@ export const COMPANIES: CompanyConfig[] = [
     description: 'Sucursales y notas pendientes',
     accent: 'indigo',
     fields: [
-      { key: 'icpdSucursales', label: 'Sucursales', icon: Building2 },
-      { key: 'icpdNotas', label: 'Notas pendientes', icon: ReceiptText },
+      {
+        key: 'icpdSucursalesPEN',
+        label: 'Sucursales',
+        currency: 'PEN',
+        icon: Building2,
+      },
+      {
+        key: 'icpdNotasPEN',
+        label: 'Notas pendientes',
+        currency: 'PEN',
+        icon: ReceiptText,
+      },
+      {
+        key: 'icpdSucursalesUSD',
+        label: 'Sucursales',
+        currency: 'USD',
+        icon: Building2,
+      },
+      {
+        key: 'icpdNotasUSD',
+        label: 'Notas pendientes',
+        currency: 'USD',
+        icon: ReceiptText,
+      },
     ],
   },
 ]
+
+export const FIELD_CURRENCIES = Object.fromEntries(
+  COMPANIES.flatMap((company) =>
+    company.fields.map((field) => [field.key, field.currency]),
+  ),
+) as Record<FieldKey, Currency>
 
 export const ACCENT_STYLES = {
   teal: {
@@ -52,6 +113,8 @@ export const ACCENT_STYLES = {
     focus: 'focus-visible:border-teal-600 focus-visible:ring-teal-600/20',
     chip: 'border-teal-100 bg-teal-50/70 text-teal-950',
     hint: 'text-teal-700',
+    drop: 'border-teal-500 ring-2 ring-teal-600/15',
+    dropPill: 'border-teal-200 bg-teal-50 text-teal-800',
   },
   indigo: {
     topBorder: 'border-t-indigo-600',
@@ -64,5 +127,7 @@ export const ACCENT_STYLES = {
     focus: 'focus-visible:border-indigo-600 focus-visible:ring-indigo-600/20',
     chip: 'border-indigo-100 bg-indigo-50/70 text-indigo-950',
     hint: 'text-indigo-700',
+    drop: 'border-indigo-500 ring-2 ring-indigo-600/15',
+    dropPill: 'border-indigo-200 bg-indigo-50 text-indigo-800',
   },
 } as const
