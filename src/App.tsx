@@ -139,17 +139,23 @@ export default function App() {
               aria-hidden="true"
             />
             <p>
-              Escribe en céntimos y presiona{' '}
+              Escribe y presiona{' '}
               <kbd className="rounded border border-neutral-200 bg-neutral-50 px-1 py-0.5 font-mono text-[10px] font-medium text-neutral-600">
                 Enter
               </kbd>
-              : <span className="font-mono text-neutral-700">2 = 0.02</span> y{' '}
-              <span className="font-mono text-neutral-700">100 = 1.00</span>.
-              Arrastra un monto, o usa su botón de mover, para pasarlo a
-              cualquier otro campo. El monto esperado se escribe en decimal:{' '}
+              : solo dígitos se toman como céntimos ({' '}
+              <span className="font-mono text-neutral-700">2 = 0.02</span>,{' '}
+              <span className="font-mono text-neutral-700">100 = 1.00</span>).
+              Con punto o coma se interpreta decimal:{' '}
+              <span className="font-mono text-neutral-700">10. = 10.00</span> y{' '}
+              <span className="font-mono text-neutral-700">
+                10000. = 10,000.00
+              </span>
+              . Arrastra un monto, o usa su botón de mover, para pasarlo a
+              cualquier otro campo. El monto esperado también se completa solo:{' '}
               <span className="font-mono text-neutral-700">5000</span> o{' '}
               <span className="font-mono text-neutral-700">5000.</span> se
-              completan a 5,000.00.
+              convierten en 5,000.00.
             </p>
           </div>
         </div>

@@ -1,7 +1,10 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  type ChangeEvent,
+  type ClipboardEvent,
   type DragEvent,
   type FormEvent,
 } from 'react'
@@ -46,6 +49,7 @@ import {
   centsToAmount,
   formatMoney,
   formatNumber,
+  parseAmount,
   roundMoney,
 } from '@/lib/money'
 import { cn } from '@/lib/utils'
@@ -75,6 +79,63 @@ const timeFormatter = new Intl.DateTimeFormat('es-PE', {
   hour: '2-digit',
   minute: '2-digit',
 })
+
+type AmountMode = 'cents' | 'decimal'
+
+function countSeparators(value: string) {
+  return (value.match(/[.,]/g) ?? []).length
+}
+
+/**
+ * El usuario escribió un separador (punto o coma) para pasar del modo
+ * céntimos al modo decimal. Se comprueba el carácter insertado y, como
+ * respaldo, que solo se haya añadido un separador a lo ya mostrado.
+ */
+function isTypedSeparator(event: ChangeEvent<HTMLInputElement>, display: string) {
+  const raw = event.target.value
+  const data = (event.nativeEvent as InputEvent).data
+
+  if (data === '.' || data === ',') return true
+
+  return (
+    raw.length === display.length + 1 &&
+    countSeparators(raw) === countSeparators(display) + 1 &&
+    raw.replace(/[.,]/g, '') === display.replace(/[.,]/g, '')
+  )
+}
+
+/**
+ * Limpia lo escrito en modo decimal: admite un separador y hasta dos
+ * decimales. Si se pega un monto formateado ("10,000.50"), lo normaliza.
+ */
+function sanitizeDecimalDraft(raw: string) {
+  const cleaned = raw.replace(/[^\d.,]/g, '')
+  if (!cleaned) return ''
+
+  const separators = countSeparators(cleaned)
+
+  if (separators > 1) {
+    const parsed = parseAmount(cleaned)
+    return parsed === null ? '' : parsed.toFixed(2)
+  }
+
+  if (separators === 1) {
+    const separator = cleaned.includes(',') ? ',' : '.'
+    const [whole, decimals = ''] = cleaned.split(/[.,]/)
+
+    if (decimals.length > 2) {
+      // Una coma seguida de 3 dígitos suele ser de miles: "10,000".
+      if (separator === ',' && decimals.length === 3 && whole.length <= 3) {
+        const parsed = parseAmount(cleaned)
+        return parsed === null ? '' : parsed.toFixed(2)
+      }
+
+      return `${whole}${separator}${decimals.slice(0, 2)}`
+    }
+  }
+
+  return cleaned
+}
 
 type AmountCellProps = {
   companyName: string
@@ -114,16 +175,26 @@ export function AmountCell({
   showFieldLabel = false,
 }: AmountCellProps) {
   const [digits, setDigits] = useState('')
+  const [draft, setDraft] = useState('')
+  const [mode, setMode] = useState<AmountMode>('cents')
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [lastAddedAt, setLastAddedAt] = useState<number | null>(null)
   const [isOver, setIsOver] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const selectionRef = useRef<{ start: number; end: number } | null>(null)
   const styles = ACCENT_STYLES[accent]
   const currency = field.currency
   const currencyMeta = CURRENCY_META[currency]
   const newestFirst = [...entries].reverse()
-  const amount = centsToAmount(digits)
+  const amount =
+    mode === 'cents' ? centsToAmount(digits) : (parseAmount(draft) ?? 0)
+  const displayValue =
+    mode === 'cents'
+      ? digits
+        ? formatNumber(amount)
+        : ''
+      : draft
   const isKnownSource = dragged?.key === field.key
   const showDrop = isOver && !isKnownSource
   const diff = roundMoney(expected - total)
@@ -163,20 +234,125 @@ export function AmountCell({
     if (isKnownSource) setIsOver(false)
   }, [isKnownSource])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const input = inputRef.current
     if (!input || document.activeElement !== input) return
 
-    const end = input.value.length
-    input.setSelectionRange(end, end)
-  }, [digits])
+    const selection = selectionRef.current
+    if (selection) {
+      input.setSelectionRange(selection.start, selection.end)
+      selectionRef.current = null
+      return
+    }
+
+    if (mode === 'cents') {
+      const end = input.value.length
+      input.setSelectionRange(end, end)
+    }
+  }, [digits, draft, mode])
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    const raw = event.target.value
+    if (error) setError(null)
+
+    if (mode === 'cents') {
+      const display = digits ? formatNumber(centsToAmount(digits)) : ''
+      const native = event.nativeEvent as InputEvent
+      const isDelete = native.inputType?.startsWith('delete')
+
+      // Borrar quita el último dígito, sin quedarse atascado en "0.00".
+      if (isDelete && raw.length < display.length) {
+        if (!raw) {
+          setDigits('')
+          return
+        }
+
+        setDigits(digits.slice(0, -1))
+        return
+      }
+
+      // Solo dígitos: se mantiene el modo céntimos (2 = 0.02).
+      if (!isTypedSeparator(event, display)) {
+        const rawDigits = raw.replace(/\D/g, '')
+        const normalized = rawDigits
+          .replace(/^0+(?=\d)/, '')
+          .slice(0, 12)
+        setDigits(normalized)
+        return
+      }
+
+      // Punto o coma: se pasa a decimal usando los dígitos como enteros.
+      const separator = raw.includes(',') ? ',' : '.'
+      const whole = digits.replace(/^0+(?=\d)/, '') || '0'
+      const next = `${whole}${separator}00`
+      const start = whole.length + 1
+      selectionRef.current = { start, end: start + 2 }
+      setDigits('')
+      setDraft(next)
+      setMode('decimal')
+      return
+    }
+
+    if (!raw) {
+      setDraft('')
+      setMode('cents')
+      return
+    }
+
+    // Al escribir "10000." se completan los ceros y quedan seleccionados
+    // para poder escribir otros decimales encima si hace falta.
+    if (raw.length > draft.length && /^\d+[.,]$/.test(raw)) {
+      const start = raw.length
+      selectionRef.current = { start, end: start + 2 }
+      setDraft(`${raw}00`)
+      return
+    }
+
+    const next = sanitizeDecimalDraft(raw)
+    if (!next) {
+      setDraft('')
+      setMode('cents')
+      return
+    }
+
+    setDraft(next)
+  }
+
+  function handlePaste(event: ClipboardEvent<HTMLInputElement>) {
+    const text = event.clipboardData.getData('text')
+
+    // Sin separador, el texto pegado sigue el flujo normal de céntimos.
+    if (!text || !/[.,]/.test(text)) return
+
+    const parsed = parseAmount(text)
+    if (parsed === null) return
+
+    event.preventDefault()
+    if (error) setError(null)
+
+    if (parsed <= 0) {
+      setDigits('')
+      setDraft('')
+      setMode('cents')
+      return
+    }
+
+    const next = parsed.toFixed(2)
+    const start = next.indexOf('.') + 1
+    selectionRef.current = { start, end: next.length }
+    setDigits('')
+    setDraft(next)
+    setMode('decimal')
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     if (amount <= 0) {
       setError(
-        digits ? 'El monto debe ser mayor que cero.' : 'Escribe un monto.',
+        digits || draft
+          ? 'El monto debe ser mayor que cero.'
+          : 'Escribe un monto.',
       )
       inputRef.current?.focus()
       return
@@ -184,6 +360,8 @@ export function AmountCell({
 
     onAdd(amount)
     setDigits('')
+    setDraft('')
+    setMode('cents')
     setError(null)
     setLastAddedAt(Date.now())
     inputRef.current?.focus()
@@ -275,19 +453,14 @@ export function AmountCell({
           </span>
           <Input
             ref={inputRef}
-            value={digits ? formatNumber(amount) : ''}
-            onChange={(event) => {
-              const rawDigits = event.target.value.replace(/\D/g, '')
-              const normalized = rawDigits
-                .replace(/^0+(?=\d)/, '')
-                .slice(0, 12)
-              setDigits(normalized)
-              if (error) setError(null)
-            }}
-            inputMode="numeric"
+            value={displayValue}
+            onChange={handleChange}
+            onPaste={handlePaste}
+            inputMode="decimal"
             autoComplete="off"
             spellCheck={false}
             placeholder="0.00"
+            title="Solo dígitos: céntimos (100 = 1.00) · Con punto o coma: decimal (10. = 10.00)"
             aria-label={`Monto en ${currencyMeta.name} para ${field.label} de ${companyName}`}
             aria-invalid={error ? true : undefined}
             className={cn(
