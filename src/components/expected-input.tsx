@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from 'react'
 
 import { Input } from '@/components/ui/input'
 import { CURRENCY_META } from '@/lib/config'
@@ -27,6 +33,7 @@ export function ExpectedInput({
   const [focused, setFocused] = useState(false)
   const [invalid, setInvalid] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const selectionRef = useRef<{ start: number; end: number } | null>(null)
 
   useEffect(() => {
     if (focused) return
@@ -34,6 +41,35 @@ export function ExpectedInput({
     setDraft(value > 0 ? formatNumber(value) : '')
     setInvalid(false)
   }, [value, focused])
+
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    const selection = selectionRef.current
+    if (!input || !selection) return
+
+    input.setSelectionRange(selection.start, selection.end)
+    selectionRef.current = null
+  }, [draft])
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    const raw = event.target.value
+
+    if (invalid) setInvalid(false)
+
+    // Al escribir "10000." o "5," se completan los decimales y se dejan
+    // seleccionados para poder escribir otros encima si hace falta.
+    if (
+      raw.length > draft.length &&
+      /^-?(?:\d{1,3}(?:,\d{3})+|\d+)[.,]$/.test(raw)
+    ) {
+      const start = raw.length
+      selectionRef.current = { start, end: start + 2 }
+      setDraft(`${raw}00`)
+      return
+    }
+
+    setDraft(raw)
+  }
 
   function commit() {
     const trimmed = draft.trim()
@@ -81,10 +117,7 @@ export function ExpectedInput({
           setFocused(false)
           commit()
         }}
-        onChange={(event) => {
-          setDraft(event.target.value)
-          if (invalid) setInvalid(false)
-        }}
+        onChange={handleChange}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             setDraft(value > 0 ? formatNumber(value) : '')

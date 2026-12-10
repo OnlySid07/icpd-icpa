@@ -12,7 +12,7 @@ Aplicación para registrar montos de **sucursales** y **notas pendientes** de IC
 - Reinicio por campo o de todos los registros, con confirmación.
 - Totales por campo, total por empresa y total por moneda.
 - **Monto esperado independiente en cada uno de los 8 campos**, con su diferencia (`Falta`, `Exceso` o `Completo`) y una barra de avance.
-- El monto esperado se escribe en decimal normal (`5000` = `5,000.00`), a diferencia de los campos de montos, que usan céntimos.
+- El monto esperado se escribe en decimal normal y se completa solo: `5000`, `5000.` y `5000.00` equivalen a `5,000.00`; `10.` equivale a `10.00`. Los campos de montos, en cambio, usan céntimos.
 - Los montos y los esperados se guardan automáticamente en `localStorage` y se conservan al recargar.
 - Migración automática de los datos de la versión anterior (4 campos en soles).
 - Interfaz con shadcn/ui, Tailwind CSS y tipografías Geist, sin degradados.

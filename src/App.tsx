@@ -146,9 +146,10 @@ export default function App() {
               : <span className="font-mono text-neutral-700">2 = 0.02</span> y{' '}
               <span className="font-mono text-neutral-700">100 = 1.00</span>.
               Arrastra un monto, o usa su botón de mover, para pasarlo a
-              cualquier otro campo. El monto esperado se escribe en decimal
-              normal: <span className="font-mono text-neutral-700">5000</span>{' '}
-              = 5,000.00.
+              cualquier otro campo. El monto esperado se escribe en decimal:{' '}
+              <span className="font-mono text-neutral-700">5000</span> o{' '}
+              <span className="font-mono text-neutral-700">5000.</span> se
+              completan a 5,000.00.
             </p>
           </div>
         </div>
