@@ -28,7 +28,7 @@ type CurrencyTableProps = {
   onDragStart: (key: FieldKey, id: string) => void
   onDragEnd: () => void
   onMove: (from: FieldKey, to: FieldKey, id: string) => void
-  onExpectationChange: (key: FieldKey, value: number) => void
+  onExpectationChange: (key: FieldKey, value: number | null) => void
 }
 
 export function CurrencyTable({

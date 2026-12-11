@@ -12,7 +12,7 @@ Aplicación para registrar montos de **sucursales** y **notas pendientes** de IC
 - Reinicio por campo o de todos los registros, con confirmación.
 - Totales por campo, total por empresa y total por moneda.
 - **Monto esperado independiente en cada uno de los 8 campos**, con su diferencia (`Falta`, `Exceso` o `Completo`) y una barra de avance.
-- El monto esperado usa el mismo ingreso híbrido: `40` → `0.40`, `40.` → `40.00`, `10000.` → `10,000.00`, `10.5` → `10.50`.
+- El monto esperado usa el mismo ingreso híbrido: `40` → `0.40`, `40.` → `40.00`, `10000.` → `10,000.00`, `10.5` → `10.50`. Puedes fijarlo en `0.00`; dejarlo vacío significa **sin esperado**.
 - Los montos y los esperados se guardan automáticamente en `localStorage` y se conservan al recargar.
 - Migración automática de los datos de la versión anterior (4 campos en soles).
 - Interfaz con shadcn/ui, Tailwind CSS y tipografías Geist, sin degradados.
@@ -21,7 +21,8 @@ Aplicación para registrar montos de **sucursales** y **notas pendientes** de IC
 
 - Montos: `icpa-icpd:montos:v2`
 - Montos de la versión anterior: `icpa-icpd:montos:v1` (se migran y se eliminan)
-- Montos esperados: `icpa-icpd:esperados:v2` (uno por campo)
+- Montos esperados: `icpa-icpd:esperados:v3` (uno por campo; `null` = sin esperado)
+- Montos esperados de la versión anterior: `icpa-icpd:esperados:v2` (se migran y se eliminan)
 
 ## Desarrollo
 

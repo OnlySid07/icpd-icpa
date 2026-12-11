@@ -91,7 +91,7 @@ export default function App() {
     })
   }
 
-  function updateExpectation(key: FieldKey, value: number) {
+  function updateExpectation(key: FieldKey, value: number | null) {
     setExpectations((previous) => ({ ...previous, [key]: value }))
   }
 

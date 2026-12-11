@@ -26,11 +26,12 @@ export type DraggedEntry = {
   id: string
 }
 
-export type Expectations = Record<FieldKey, number>
+export type Expectations = Record<FieldKey, number | null>
 
 const STORAGE_KEY = 'icpa-icpd:montos:v2'
 const LEGACY_STORAGE_KEY = 'icpa-icpd:montos:v1'
-const EXPECTATIONS_STORAGE_KEY = 'icpa-icpd:esperados:v2'
+const EXPECTATIONS_STORAGE_KEY = 'icpa-icpd:esperados:v3'
+const LEGACY_EXPECTATIONS_STORAGE_KEY = 'icpa-icpd:esperados:v2'
 
 const FIELD_KEY_MAP = Object.fromEntries(
   FIELD_KEYS.map((key) => [key, key]),
@@ -156,25 +157,71 @@ export function saveEntries(entries: Entries) {
 
 export function createEmptyExpectations(): Expectations {
   return Object.fromEntries(
-    FIELD_KEYS.map((key) => [key, 0]),
+    FIELD_KEYS.map((key) => [key, null]),
   ) as Expectations
+}
+
+function applyStoredExpectations(
+  expectations: Expectations,
+  raw: string | null,
+  legacy: boolean,
+) {
+  if (!raw) return false
+
+  const parsed: unknown = JSON.parse(raw)
+  if (!parsed || typeof parsed !== 'object') return false
+
+  let found = false
+
+  for (const key of FIELD_KEYS) {
+    if (!(key in (parsed as Record<string, unknown>))) continue
+
+    const value = (parsed as Record<string, unknown>)[key]
+
+    if (value === null) {
+      found = true
+      expectations[key] = null
+      continue
+    }
+
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      found = true
+      // En el formato anterior, 0 significaba "sin esperado".
+      expectations[key] =
+        legacy && value === 0 ? null : Math.round(value * 100) / 100
+    }
+  }
+
+  return found
 }
 
 export function loadExpectations(): Expectations {
   const expectations = createEmptyExpectations()
 
   try {
-    const raw = window.localStorage.getItem(EXPECTATIONS_STORAGE_KEY)
-    if (!raw) return expectations
+    if (
+      applyStoredExpectations(
+        expectations,
+        window.localStorage.getItem(EXPECTATIONS_STORAGE_KEY),
+        false,
+      )
+    ) {
+      return expectations
+    }
+  } catch {
+    // Continúa con la migración de los esperados anteriores.
+  }
 
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') return expectations
-
-    for (const key of FIELD_KEYS) {
-      const value = (parsed as Record<string, unknown>)[key]
-      if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
-        expectations[key] = Math.round(value * 100) / 100
-      }
+  try {
+    if (
+      applyStoredExpectations(
+        expectations,
+        window.localStorage.getItem(LEGACY_EXPECTATIONS_STORAGE_KEY),
+        true,
+      )
+    ) {
+      window.localStorage.removeItem(LEGACY_EXPECTATIONS_STORAGE_KEY)
+      saveExpectations(expectations)
     }
   } catch {
     return createEmptyExpectations()

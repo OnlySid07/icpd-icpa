@@ -19,10 +19,10 @@ import { cn } from '@/lib/utils'
 
 type ExpectedInputProps = {
   id: string
-  value: number
+  value: number | null
   currency: Currency
   label: string
-  onChange: (value: number) => void
+  onChange: (value: number | null) => void
 }
 
 export function ExpectedInput({
@@ -32,7 +32,9 @@ export function ExpectedInput({
   label,
   onChange,
 }: ExpectedInputProps) {
-  const [draft, setDraft] = useState(value > 0 ? formatNumber(value) : '')
+  const [draft, setDraft] = useState(
+    value !== null ? formatNumber(value) : '',
+  )
   const [digits, setDigits] = useState('')
   const [mode, setMode] = useState<AmountMode>('cents')
   const [focused, setFocused] = useState(false)
@@ -41,17 +43,16 @@ export function ExpectedInput({
   const inputRef = useRef<HTMLInputElement>(null)
   const selectionRef = useRef<{ start: number; end: number } | null>(null)
 
-  const displayValue =
-    dirty && mode === 'cents'
+  const displayValue = dirty
+    ? mode === 'cents'
       ? digits
-        ? formatNumber(centsToAmount(digits))
-        : ''
       : draft
+    : draft
 
   useEffect(() => {
     if (focused) return
 
-    setDraft(value > 0 ? formatNumber(value) : '')
+    setDraft(value !== null ? formatNumber(value) : '')
     setDigits('')
     setMode('cents')
     setDirty(false)
@@ -147,15 +148,25 @@ export function ExpectedInput({
 
   function commit() {
     if (!dirty) {
-      setDraft(value > 0 ? formatNumber(value) : '')
+      setDraft(value !== null ? formatNumber(value) : '')
       setInvalid(false)
       return
     }
 
     if (mode === 'cents') {
+      if (!digits) {
+        onChange(null)
+        setDraft('')
+        setDigits('')
+        setMode('cents')
+        setDirty(false)
+        setInvalid(false)
+        return
+      }
+
       const amount = centsToAmount(digits)
       onChange(amount)
-      setDraft(amount > 0 ? formatNumber(amount) : '')
+      setDraft(formatNumber(amount))
       setDigits('')
       setMode('cents')
       setDirty(false)
@@ -166,7 +177,7 @@ export function ExpectedInput({
     const trimmed = draft.trim()
 
     if (!trimmed) {
-      onChange(0)
+      onChange(null)
       setDraft('')
       setDirty(false)
       setInvalid(false)
@@ -180,7 +191,7 @@ export function ExpectedInput({
     }
 
     onChange(parsed)
-    setDraft(parsed > 0 ? formatNumber(parsed) : '')
+    setDraft(formatNumber(parsed))
     setDigits('')
     setMode('cents')
     setDirty(false)
@@ -213,7 +224,7 @@ export function ExpectedInput({
           setDigits('')
           setMode('cents')
           setInvalid(false)
-          setDraft(value > 0 ? formatNumber(value) : '')
+          setDraft(value !== null ? formatNumber(value) : '')
           event.currentTarget.select()
         }}
         onBlur={() => {
@@ -223,7 +234,7 @@ export function ExpectedInput({
         onChange={handleChange}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
-            setDraft(value > 0 ? formatNumber(value) : '')
+            setDraft(value !== null ? formatNumber(value) : '')
             setDigits('')
             setMode('cents')
             setDirty(false)

@@ -91,8 +91,8 @@ type AmountCellProps = {
   accent: Accent
   entries: Entry[]
   total: number
-  expected: number
-  onExpectedChange: (value: number) => void
+  expected: number | null
+  onExpectedChange: (value: number | null) => void
   dragged: DraggedEntry | null
   onAdd: (amount: number) => void
   onRemove: (id: string) => void
@@ -137,16 +137,12 @@ export function AmountCell({
   const newestFirst = [...entries].reverse()
   const amount =
     mode === 'cents' ? centsToAmount(digits) : (parseAmount(draft) ?? 0)
-  const displayValue =
-    mode === 'cents'
-      ? digits
-        ? formatNumber(amount)
-        : ''
-      : draft
+  const displayValue = mode === 'cents' ? digits : draft
   const isKnownSource = dragged?.key === field.key
   const showDrop = isOver && !isKnownSource
-  const diff = roundMoney(expected - total)
-  const hasExpected = expected > 0
+  const hasExpected = expected !== null
+  const expectedValue = expected ?? 0
+  const diff = roundMoney(expectedValue - total)
   const expectedStatus = !hasExpected
     ? 'none'
     : diff === 0
@@ -156,7 +152,9 @@ export function AmountCell({
         : 'over'
   const expectedStyles = EXPECTED_STATUS_STYLES[expectedStatus]
   const expectedPercent = hasExpected
-    ? Math.min(100, Math.max(0, (total / expected) * 100))
+    ? expectedValue > 0
+      ? Math.min(100, Math.max(0, (total / expectedValue) * 100))
+      : 100
     : 0
   const expectedBadge =
     expectedStatus === 'complete'
@@ -204,7 +202,7 @@ export function AmountCell({
     if (error) setError(null)
 
     if (mode === 'cents') {
-      const display = digits ? formatNumber(centsToAmount(digits)) : ''
+      const display = digits
       const native = event.nativeEvent as InputEvent
       const isDelete = native.inputType?.startsWith('delete')
 
