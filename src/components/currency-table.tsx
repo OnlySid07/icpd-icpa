@@ -61,15 +61,6 @@ export function CurrencyTable({
   const currencyTotal = roundMoney(
     rows.reduce((sum, row) => sum + row.total, 0),
   )
-  const entryCount = rows.reduce(
-    (sum, row) =>
-      sum +
-      row.fields.reduce(
-        (fieldSum, field) => fieldSum + entries[field.key].length,
-        0,
-      ),
-    0,
-  )
 
   return (
     <Card
@@ -81,18 +72,9 @@ export function CurrencyTable({
           <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-neutral-200 bg-neutral-50 font-mono text-[11px] font-semibold tracking-tight text-neutral-800">
             {meta.symbol}
           </div>
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight text-neutral-950">
-              {meta.name}
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              2 empresas · 4 campos
-              {entryCount > 0 &&
-                ` · ${entryCount} ${
-                  entryCount === 1 ? 'registro' : 'registros'
-                }`}
-            </p>
-          </div>
+          <h2 className="truncate text-base font-semibold tracking-tight text-neutral-950">
+            {meta.name}
+          </h2>
         </div>
 
         <div className="text-right">

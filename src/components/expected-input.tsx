@@ -7,9 +7,14 @@ import {
 } from 'react'
 
 import { Input } from '@/components/ui/input'
+import {
+  isTypedSeparator,
+  sanitizeDecimalDraft,
+  type AmountMode,
+} from '@/lib/amount-input'
 import { CURRENCY_META } from '@/lib/config'
 import type { Currency } from '@/lib/entries'
-import { formatNumber, parseAmount } from '@/lib/money'
+import { centsToAmount, formatNumber, parseAmount } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
 type ExpectedInputProps = {
@@ -27,56 +32,143 @@ export function ExpectedInput({
   label,
   onChange,
 }: ExpectedInputProps) {
-  const [draft, setDraft] = useState(
-    value > 0 ? formatNumber(value) : '',
-  )
+  const [draft, setDraft] = useState(value > 0 ? formatNumber(value) : '')
+  const [digits, setDigits] = useState('')
+  const [mode, setMode] = useState<AmountMode>('cents')
   const [focused, setFocused] = useState(false)
+  const [dirty, setDirty] = useState(false)
   const [invalid, setInvalid] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const selectionRef = useRef<{ start: number; end: number } | null>(null)
+
+  const displayValue =
+    dirty && mode === 'cents'
+      ? digits
+        ? formatNumber(centsToAmount(digits))
+        : ''
+      : draft
 
   useEffect(() => {
     if (focused) return
 
     setDraft(value > 0 ? formatNumber(value) : '')
+    setDigits('')
+    setMode('cents')
+    setDirty(false)
     setInvalid(false)
   }, [value, focused])
 
   useLayoutEffect(() => {
     const input = inputRef.current
-    const selection = selectionRef.current
-    if (!input || !selection) return
+    if (!input || document.activeElement !== input) return
 
-    input.setSelectionRange(selection.start, selection.end)
-    selectionRef.current = null
-  }, [draft])
+    const selection = selectionRef.current
+    if (selection) {
+      input.setSelectionRange(selection.start, selection.end)
+      selectionRef.current = null
+      return
+    }
+
+    if (dirty && mode === 'cents') {
+      const end = input.value.length
+      input.setSelectionRange(end, end)
+    }
+  }, [draft, digits, mode, dirty])
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const raw = event.target.value
+    const wasDirty = dirty
 
     if (invalid) setInvalid(false)
+    if (!wasDirty) setDirty(true)
 
-    // Al escribir "10000." o "5," se completan los decimales y se dejan
-    // seleccionados para poder escribir otros encima si hace falta.
-    if (
-      raw.length > draft.length &&
-      /^-?(?:\d{1,3}(?:,\d{3})+|\d+)[.,]$/.test(raw)
-    ) {
+    if (mode === 'cents') {
+      const native = event.nativeEvent as InputEvent
+      const isDelete = native.inputType?.startsWith('delete')
+
+      // Borrar quita el último dígito, sin quedarse atascado en "0.00".
+      if (isDelete && raw.length < displayValue.length) {
+        if (!raw) {
+          setDigits('')
+          setDraft('')
+          return
+        }
+
+        setDigits(digits.slice(0, -1))
+        return
+      }
+
+      // Solo dígitos: se mantiene el modo céntimos (40 = 0.40).
+      if (!isTypedSeparator(event, displayValue)) {
+        const rawDigits = raw.replace(/\D/g, '')
+        const normalized = rawDigits
+          .replace(/^0+(?=\d)/, '')
+          .slice(0, 12)
+        setDigits(normalized)
+        return
+      }
+
+      // Punto o coma: se pasa a decimal usando los dígitos como enteros.
+      const separator = raw.includes(',') ? ',' : '.'
+      const whole = digits.replace(/^0+(?=\d)/, '') || '0'
+      const next = `${whole}${separator}00`
+      const start = whole.length + 1
+      selectionRef.current = { start, end: start + 2 }
+      setDigits('')
+      setDraft(next)
+      setMode('decimal')
+      return
+    }
+
+    if (!raw) {
+      setDraft('')
+      setMode('cents')
+      return
+    }
+
+    // Al escribir "10000." se completan los ceros y quedan seleccionados
+    // para poder escribir otros decimales encima si hace falta.
+    if (raw.length > draft.length && /^\d+[.,]$/.test(raw)) {
       const start = raw.length
       selectionRef.current = { start, end: start + 2 }
       setDraft(`${raw}00`)
       return
     }
 
-    setDraft(raw)
+    const next = sanitizeDecimalDraft(raw)
+    if (!next) {
+      setDraft('')
+      setMode('cents')
+      return
+    }
+
+    setDraft(next)
   }
 
   function commit() {
+    if (!dirty) {
+      setDraft(value > 0 ? formatNumber(value) : '')
+      setInvalid(false)
+      return
+    }
+
+    if (mode === 'cents') {
+      const amount = centsToAmount(digits)
+      onChange(amount)
+      setDraft(amount > 0 ? formatNumber(amount) : '')
+      setDigits('')
+      setMode('cents')
+      setDirty(false)
+      setInvalid(false)
+      return
+    }
+
     const trimmed = draft.trim()
 
     if (!trimmed) {
       onChange(0)
       setDraft('')
+      setDirty(false)
       setInvalid(false)
       return
     }
@@ -89,6 +181,9 @@ export function ExpectedInput({
 
     onChange(parsed)
     setDraft(parsed > 0 ? formatNumber(parsed) : '')
+    setDigits('')
+    setMode('cents')
+    setDirty(false)
     setInvalid(false)
   }
 
@@ -100,17 +195,25 @@ export function ExpectedInput({
       <Input
         id={id}
         ref={inputRef}
-        value={draft}
+        value={displayValue}
         inputMode="decimal"
         autoComplete="off"
         spellCheck={false}
         placeholder="0.00"
         aria-label={label}
         aria-invalid={invalid || undefined}
-        title={invalid ? 'Escribe un monto válido' : undefined}
+        title={
+          invalid
+            ? 'Escribe un monto válido'
+            : 'Solo dígitos: céntimos (40 = 0.40) · Con punto o coma: decimal (40. = 40.00)'
+        }
         onFocus={(event) => {
           setFocused(true)
+          setDirty(false)
+          setDigits('')
+          setMode('cents')
           setInvalid(false)
+          setDraft(value > 0 ? formatNumber(value) : '')
           event.currentTarget.select()
         }}
         onBlur={() => {
@@ -121,6 +224,9 @@ export function ExpectedInput({
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             setDraft(value > 0 ? formatNumber(value) : '')
+            setDigits('')
+            setMode('cents')
+            setDirty(false)
             setInvalid(false)
             event.currentTarget.blur()
             return

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Database, Keyboard, Trash2 } from 'lucide-react'
+import { Database, Trash2 } from 'lucide-react'
 
 import { CurrencyTable } from '@/components/currency-table'
 import { Button } from '@/components/ui/button'
@@ -122,42 +122,9 @@ export default function App() {
 
       <main className="mx-auto max-w-6xl px-4 pb-14 pt-7 sm:px-6 sm:pt-9">
         <div className="mb-5">
-          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
-            Resumen por moneda
-          </p>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight text-neutral-950">
+          <h1 className="text-xl font-semibold tracking-tight text-neutral-950">
             Control de montos
           </h1>
-          <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-            Registra sucursales y notas pendientes por empresa. Cada uno de los
-            8 campos tiene su propio monto esperado para cuadrar.
-          </p>
-
-          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-            <Keyboard
-              className="mt-0.5 size-3.5 shrink-0 text-neutral-500"
-              aria-hidden="true"
-            />
-            <p>
-              Escribe y presiona{' '}
-              <kbd className="rounded border border-neutral-200 bg-neutral-50 px-1 py-0.5 font-mono text-[10px] font-medium text-neutral-600">
-                Enter
-              </kbd>
-              : solo dígitos se toman como céntimos ({' '}
-              <span className="font-mono text-neutral-700">2 = 0.02</span>,{' '}
-              <span className="font-mono text-neutral-700">100 = 1.00</span>).
-              Con punto o coma se interpreta decimal:{' '}
-              <span className="font-mono text-neutral-700">10. = 10.00</span> y{' '}
-              <span className="font-mono text-neutral-700">
-                10000. = 10,000.00
-              </span>
-              . Arrastra un monto, o usa su botón de mover, para pasarlo a
-              cualquier otro campo. El monto esperado también se completa solo:{' '}
-              <span className="font-mono text-neutral-700">5000</span> o{' '}
-              <span className="font-mono text-neutral-700">5000.</span> se
-              convierten en 5,000.00.
-            </p>
-          </div>
         </div>
 
         <div className="space-y-5">
